@@ -37,6 +37,9 @@ jobs:
       - name: Synchronize Capacitor
         run: npx cap sync android
 
+      - name: Apply custom Zulu Invoice launcher icons
+        run: cp -R resources/android-res/. android/app/src/main/res/
+
       - name: Build debug APK
         run: |
           cd android
