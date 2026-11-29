@@ -1,0 +1,120 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>Zulu Invoice</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#eef1f5;color:#1a2230;padding-bottom:64px}
+header{background:#1d4ed8;color:#fff;padding:14px 16px;font-weight:700;font-size:18px;position:sticky;top:0;z-index:5}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ccd;z-index:5}
+nav button{flex:1;padding:14px 0;border:0;background:none;font-size:13px;font-weight:600;color:#667}nav .on{color:#1d4ed8;border-top:3px solid #1d4ed8}
+.v{display:none;padding:12px}.v.on{display:block}
+label{display:block;font-size:12px;color:#556;margin:8px 0 2px}
+input,textarea,select{width:100%;padding:10px;border:1px solid #bcc;border-radius:8px;font-size:15px;background:#fff}
+.c{background:#fff;border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0002}.c h3{margin:0 0 4px;font-size:15px}
+.r{display:flex;gap:8px}.r>*{flex:1}.b{background:#1d4ed8;color:#fff;border:0;border-radius:8px;padding:12px;font-size:15px;font-weight:600;width:100%;margin-top:8px}
+.b2{background:#e3e8f2;color:#1a2230}.it{border-top:1px solid #dde;padding-top:8px;margin-top:8px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.t{border:3px solid transparent;border-radius:10px;background:#fff;padding:6px;text-align:center;font-size:12px}.t.on{border-color:#1d4ed8}
+.pg{position:relative;width:595px;height:842px;background:#fff;box-shadow:0 2px 8px #0003;margin:0 0 12px;overflow:hidden;transform-origin:0 0}
+.pg *{position:absolute;white-space:pre;font-family:Helvetica,Arial,sans-serif;line-height:1}
+</style></head><body>
+<header id="hd">Zulu Invoice</header>
+<div class="v on" id="v0"></div><div class="v" id="v1"><div id="pv"></div><button class="b" onclick="savePdf()">Save as PDF / Share</button></div>
+<div class="v" id="v2"></div><div class="v" id="v3"></div>
+<nav><button class="on" onclick="go(0)">Edit</button><button onclick="go(1)">Preview</button><button onclick="go(2)">Templates</button><button onclick="go(3)">Saved</button></nav>
+<script>
+const PAL=['#1d4ed8','#047857','#b91c1c'],PN=['Blue','Green','Red'],LN=['Band','Classic','Side Stripe','Minimal'];
+const W=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const WB=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+const tw=(s,z,b)=>{let t=0;for(const c of s){const k=c.charCodeAt(0)-32;t+=(b?WB:W)[k>=0&&k<95?k:20]}return t*z/1000};
+function wrap(s,z,b,w){const o=[];for(const p of String(s||'').split('\n')){let l='';for(const x of p.split(' ')){const n=l?l+' '+x:x;if(tw(n,z,b)>w&&l){o.push(l);l=x}else l=n}o.push(l)}return o}
+const hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255),mix=(h,a)=>'#'+hex(h).map(v=>Math.round((v*a+(1-a))*255).toString(16).padStart(2,'0')).join('');
+const today=()=>new Date().toISOString().slice(0,10);
+let S=JSON.parse(localStorage.zi||'{"list":[],"biz":null}');
+const blank=()=>({id:Date.now(),title:'INVOICE',no:String(S.list.length+1).padStart(4,'0'),date:today(),due:'',cur:'K',tpl:0,color:'',fn:S.biz?.fn||'',fa:S.biz?.fa||'',fp:S.biz?.fp||'',fe:S.biz?.fe||'',logo:S.biz?.logo||null,tn:'',ta:'',te:'',items:[{d:'',q:1,r:0}],tax:0,disc:0,ship:0,paid:0,notes:'',terms:'Payment due within 14 days.',pay:S.biz?.pay||'',sign:''});
+let V=blank();const store=()=>localStorage.zi=JSON.stringify(S);
+const num=x=>parseFloat(x)||0;
+function totals(v){const sub=v.items.reduce((a,i)=>a+num(i.q)*num(i.r),0),d=sub*num(v.disc)/100,tx=(sub-d)*num(v.tax)/100,tot=sub-d+tx+num(v.ship);return{sub,d,tx,tot,bal:tot-num(v.paid)}}
+const fm=(v,n)=>v.cur+' '+n.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2});
+function build(v){
+ const A=v.color||PAL[v.tpl%3],L=Math.floor(v.tpl/3),T=totals(v),tint=mix(A,.12),ops=[];let P=0;
+ const t=(x,y,s,z,b,c,al)=>ops.push({k:'t',p:P,x,y,s:String(s),z,b,c:c||'#1a2230',al:al||'l'});
+ const r=(x,y,w,h,c)=>ops.push({k:'r',p:P,x,y,w,h,c}),ln=(x1,y,x2,c)=>r(x1,y,x2-x1,.8,c||'#cfd5df');
+ const ml=L==2?44:36,mr=559;
+ let y;
+ if(L==0){r(0,0,595,100,A)}if(L==2){r(0,0,14,842,A)}
+ const hc=L==0?'#fff':'#1a2230';
+ let lx=ml;if(v.logo){const h=Math.min(50,v.logo.h),w=v.logo.w*h/v.logo.h;ops.push({k:'i',p:P,x:ml,y:L==0?25:30,w,h});lx=ml+w+10}
+ if(L==3){t(297,58,v.title,26,1,A,'c');t(297,78,'# '+v.no,10,0,'#667','c');y=112}
+ else{t(lx,(L==0?50:48),v.fn||'Your Business',v.logo?14:18,1,hc);wrap(v.fa,9,0,200).forEach((l,i)=>t(lx,(L==0?66:64)+i*11,l,9,0,L==0?'#fff':'#556'));
+  t(mr,L==0?48:56,v.title,L==1?30:24,1,L==0?'#fff':A,'r');t(mr,L==0?66:74,'# '+v.no,10,0,L==0?'#fff':'#667','r');y=L==0?124:120}
+ if(L==1){ln(ml,y-8,mr,A)}
+ t(ml,y,'BILL TO',8,1,A);t(ml,y+14,v.tn||'Client name',12,1);let yy=y+28;wrap(v.ta,9,0,220).forEach(l=>{t(ml,yy,l,9,0,'#556');yy+=11});if(v.te)t(ml,yy,v.te,9,0,'#556');
+ t(380,y,'DATE',8,1,A);t(380,y+13,v.date,10,0);t(380,y+30,'DUE',8,1,A);t(380,y+43,v.due||'-',10,0);
+ if(L==3){t(480,y,'FROM',8,1,A);t(480,y+13,v.fn,9,1);wrap([v.fp,v.fe].filter(x=>x).join('\n'),8,0,90).forEach((l,i)=>t(480,y+25+i*10,l,8,0,'#556'))}
+ else{t(480,y,'FROM',8,1,A);wrap([v.fp,v.fe].filter(x=>x).join('\n')||' ',8,0,90).forEach((l,i)=>t(480,y+13+i*10,l,8,0,'#556'))}
+ y=Math.max(yy+14,y+70);
+ const head=()=>{if(L==3){ln(ml,y+16,mr,A);ln(ml,y+17,mr,A)}else r(ml,y,mr-ml,20,L==1?tint:A);const c=L==0||L==2?'#fff':A;
+  t(ml+6,y+14,'DESCRIPTION',8,1,c);t(350,y+14,'QTY',8,1,c,'r');t(440,y+14,'RATE',8,1,c,'r');t(mr-6,y+14,'AMOUNT',8,1,c,'r');y+=20};
+ head();
+ v.items.forEach((it,i)=>{const ls=wrap(it.d||'Item',9,0,270),h=Math.max(22,ls.length*11+10);
+  if(y+h>770){P++;y=50;head()}
+  if(L==0&&i%2)r(ml,y,mr-ml,h,'#f3f5f9');
+  ls.forEach((l,j)=>t(ml+6,y+15+j*11,l,9,0));t(350,y+15,it.q,9,0,0,'r');t(440,y+15,fm(v,num(it.r)).slice(v.cur.length+1),9,0,0,'r');t(mr-6,y+15,fm(v,num(it.q)*num(it.r)).slice(v.cur.length+1),9,1,0,'r');
+  ln(ml,y+h,mr);y+=h});
+ if(y>700){P++;y=50}
+ y+=14;const row=(a,b,bold)=>{t(380,y,a,9,bold,bold?A:'#556');t(mr-6,y,b,bold?11:9,bold,bold?A:'#1a2230','r');y+=16};
+ row('Subtotal',fm(v,T.sub));if(num(v.disc))row('Discount '+v.disc+'%','-'+fm(v,T.d));if(num(v.tax))row('Tax '+v.tax+'%',fm(v,T.tx));if(num(v.ship))row('Shipping',fm(v,num(v.ship)));
+ ln(380,y-8,mr,A);row('TOTAL',fm(v,T.tot),1);if(num(v.paid)){row('Paid','-'+fm(v,num(v.paid)));row('BALANCE DUE',fm(v,T.bal),1)}
+ let ny=y+10;const blk=(h,s)=>{if(!s)return;if(ny>770){P++;ny=50}t(ml,ny,h,8,1,A);ny+=12;wrap(s,9,0,330).forEach(l=>{t(ml,ny,l,9,0,'#556');ny+=11});ny+=8};
+ blk('PAYMENT DETAILS',v.pay);blk('NOTES',v.notes);blk('TERMS',v.terms);
+ if(v.sign){t(mr,Math.max(ny+20,790),v.sign,14,1,A,'r');ln(400,Math.max(ny+24,794),mr,'#889');t(mr,Math.max(ny+36,806),'Signature',7,0,'#889','r')}
+ if(L==0)r(0,834,595,8,A);
+ return{ops,pages:P+1}}
+function renderPv(){const{ops,pages}=build(V),sc=Math.min(1,(innerWidth-24)/595);let h='';
+ for(let p=0;p<pages;p++){h+=`<div style="width:${595*sc}px;height:${842*sc}px"><div class="pg" style="transform:scale(${sc})">`;
+  for(const o of ops.filter(o=>o.p==p)){if(o.k=='r')h+=`<div style="left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px;background:${o.c}"></div>`;
+   else if(o.k=='i')h+=`<img src="${V.logo.url}" style="left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px">`;
+   else{const tf=o.al=='r'?'translateX(-100%)':o.al=='c'?'translateX(-50%)':'';h+=`<div style="left:${o.x}px;top:${o.y-o.z*.9}px;font-size:${o.z}px;font-weight:${o.b?700:400};color:${o.c};transform:${tf}">${o.s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div>`}}
+  h+='</div></div>'}
+ document.getElementById('pv').innerHTML=h}
+// ---- PDF writer (offline, no libs) ----
+function pdf(v){const{ops,pages}=build(v),enc=new TextEncoder(),parts=[];let len=0,offs=[];
+ const add=x=>{const u=typeof x=='string'?Uint8Array.from(x,c=>c.charCodeAt(0)&255):x;parts.push(u);len+=u.length};
+ const obj=(n,body)=>{offs[n]=len;add(n+' 0 obj\n');add(body);add('\nendobj\n')};
+ const esc=s=>[...s].map(c=>{let k=c.charCodeAt(0);if(k==8364)k=128;else if(k>255)k=63;c=String.fromCharCode(k);return c=='('||c==')'||c=='\\'?'\\'+c:c}).join('');
+ const col=c=>hex(c).map(x=>x.toFixed(3)).join(' ');
+ const hasImg=!!v.logo,np=pages,first=hasImg?7:6;add('%PDF-1.4\n');
+ obj(1,'<</Type/Catalog/Pages 2 0 R>>');obj(2,`<</Type/Pages/Count ${np}/Kids[${Array.from({length:np},(_,i)=>(first+i*2)+' 0 R').join(' ')}]>>`);
+ obj(3,'<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>');obj(4,'<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>');
+ if(hasImg){const j=Uint8Array.from(atob(v.logo.url.split(',')[1]),c=>c.charCodeAt(0));offs[5]=len;add(`5 0 obj\n<</Type/XObject/Subtype/Image/Width ${v.logo.pw}/Height ${v.logo.ph}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>\nstream\n`);add(j);add('\nendstream\nendobj\n')}
+ else obj(5,'<<>>');
+ obj(6,'<<>>');
+ for(let p=0;p<np;p++){let s='';for(const o of ops.filter(o=>o.p==p)){
+   if(o.k=='r')s+=`${col(o.c)} rg ${o.x} ${842-o.y-o.h} ${o.w} ${o.h} re f\n`;
+   else if(o.k=='i')s+=`q ${o.w} 0 0 ${o.h} ${o.x} ${842-o.y-o.h} cm /Im1 Do Q\n`;
+   else{const w=tw(o.s,o.z,o.b),x=o.al=='r'?o.x-w:o.al=='c'?o.x-w/2:o.x;s+=`BT /F${o.b?2:1} ${o.z} Tf ${col(o.c)} rg ${x.toFixed(2)} ${(842-o.y).toFixed(2)} Td (${esc(o.s)}) Tj ET\n`}}
+  const cn=first+p*2+1,pn=first+p*2;
+  obj(pn,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents ${cn} 0 R/Resources<</Font<</F1 3 0 R/F2 4 0 R>>${hasImg?'/XObject<</Im1 5 0 R>>':''}>>>>`);
+  const b=Uint8Array.from(esc2(s),c=>c.charCodeAt(0));obj(cn,`<</Length ${b.length}>>\nstream\n${esc2(s)}\nendstream`)}
+ const total=first+np*2,xr=len;add(`xref\n0 ${total}\n0000000000 65535 f \n`);for(let i=1;i<total;i++)add(String(offs[i]??0).padStart(10,'0')+' 00000 n \n');
+ add(`trailer\n<</Size ${total}/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`);
+ const out=new Uint8Array(len);let q=0;for(const u of parts){out.set(u,q);q+=u.length}return out}
+const esc2=s=>s;
+async function savePdf(){const bytes=pdf(V),name=`Invoice-${V.no}.pdf`;let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));const b64=btoa(bin);
+ const P=window.Capacitor?.Plugins;
+ try{if(P?.Filesystem){const f=await P.Filesystem.writeFile({path:name,data:b64,directory:'DOCUMENTS',recursive:true});alert('Saved in Documents/'+name);if(P.Share)await P.Share.share({title:name,url:f.uri})}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download=name;a.click()}}catch(e){if(!/cancel/i.test(e.message||''))alert('Error: '+e.message)}}
+// ---- UI ----
+const I=(l,k,ty)=>`<label>${l}</label><input ${ty?`type="${ty}"`:''} value="${String(V[k]??'').replace(/"/g,'&quot;')}" oninput="V['${k}']=this.value">`;
+const TA=(l,k)=>`<label>${l}</label><textarea rows="3" oninput="V['${k}']=this.value">${V[k]||''}</textarea>`;
+function edit(){const it=V.items.map((x,i)=>`<div class="it"><input placeholder="Description" value="${(x.d||'').replace(/"/g,'&quot;')}" oninput="V.items[${i}].d=this.value"><div class="r"><input type="number" inputmode="decimal" placeholder="Qty" value="${x.q}" oninput="V.items[${i}].q=this.value"><input type="number" inputmode="decimal" placeholder="Rate" value="${x.r}" oninput="V.items[${i}].r=this.value"><button class="b b2" style="margin:0" onclick="V.items.splice(${i},1);edit()">✕</button></div></div>`).join('');
+ v0.innerHTML=`<div class="c"><h3>Document</h3><div class="r">${I('Title','title')}${I('Number','no')}</div><div class="r">${I('Date','date','date')}${I('Due date','due','date')}</div>${I('Currency symbol (K, ZMW, $)','cur')}</div>
+<div class="c"><h3>Your business</h3>${I('Name','fn')}${TA('Address','fa')}<div class="r">${I('Phone','fp')}${I('Email','fe')}</div><label>Logo</label><input type="file" accept="image/*" onchange="logo(this)">${V.logo?'<button class="b b2" onclick="V.logo=null;edit()">Remove logo</button>':''}<button class="b b2" onclick="S.biz={fn:V.fn,fa:V.fa,fp:V.fp,fe:V.fe,logo:V.logo,pay:V.pay};store();alert('Business details remembered')">Remember my business</button></div>
+<div class="c"><h3>Client</h3>${I('Name','tn')}${TA('Address','ta')}${I('Email / phone','te')}</div>
+<div class="c"><h3>Items</h3>${it}<button class="b b2" onclick="V.items.push({d:'',q:1,r:0});edit()">+ Add item</button></div>
+<div class="c"><h3>Totals</h3><div class="r">${I('Discount %','disc','number')}${I('Tax %','tax','number')}</div><div class="r">${I('Shipping','ship','number')}${I('Amount paid','paid','number')}</div></div>
+<div class="c"><h3>Extra</h3>${TA('Payment details (bank, mobile money)','pay')}${TA('Notes','notes')}${TA('Terms','terms')}${I('Signature (typed name)','sign')}</div>
+<button class="b" onclick="S.list=S.list.filter(x=>x.id!=V.id);S.list.unshift(JSON.parse(JSON.stringify(V)));store();alert('Saved')">Save invoice</button><button class="b b2" onclick="V=blank();edit()">New invoice</button>`}
+function logo(el){const f=el.files[0];if(!f)return;const im=new Image();im.onload=()=>{const m=Math.min(1,400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*m;c.height=im.height*m;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);V.logo={url:c.toDataURL('image/jpeg',.85),w:c.width,h:c.height,pw:Math.round(c.width),ph:Math.round(c.height)};edit()};im.src=URL.createObjectURL(f)}
+function tpls(){v2.innerHTML=`<div class="c"><label>Custom accent colour (optional)</label><input type="color" value="${V.color||PAL[V.tpl%3]}" oninput="V.color=this.value"><button class="b b2" onclick="V.color='';tpls()">Reset colour</button></div><div class="g">${Array.from({length:12},(_,i)=>`<div class="t ${V.tpl==i?'on':''}" onclick="V.tpl=i;tpls()"><div style="height:70px;border-radius:6px;background:linear-gradient(${PAL[i%3]} ${[30,12,0,0][i/3|0]}%,#fff 0);border-left:${i/3|0==2?'10':'0'}px solid ${PAL[i%3]};border:1px solid #ccd"></div>${LN[i/3|0]} · ${PN[i%3]}</div>`).join('')}</div>`}
+function saved(){v3.innerHTML=S.list.length?S.list.map(x=>`<div class="c"><b>${x.title} #${x.no}</b> — ${x.tn||'No client'}<br><small>${fm(x,totals(x).tot)} · ${x.date}</small><div class="r"><button class="b" onclick="V=JSON.parse(S.list.find(y=>y.id==${x.id})&&JSON.stringify(S.list.find(y=>y.id==${x.id})));go(0)">Open</button><button class="b b2" onclick="S.list=S.list.filter(y=>y.id!=${x.id});store();saved()">Delete</button></div></div>`).join(''):'<p>No saved invoices yet.</p>'}
+function go(n){document.querySelectorAll('.v').forEach((e,i)=>e.classList.toggle('on',i==n));document.querySelectorAll('nav button').forEach((e,i)=>e.classList.toggle('on',i==n));[edit,renderPv,tpls,saved][n]();scrollTo(0,0)}
+edit();
+</script></body></html>
